@@ -1,0 +1,118 @@
+#!/usr/bin/env bash
+# learn -- practise Linux commands in a real terminal.
+# Usage: learn (menu) | learn [list | TOPIC [--reset] | MISSION [--reset] | list | progress [MISSION] | update | help]; learn results: teacher view on the student VM
+# shellcheck disable=SC1111  # Lithuanian quotes „…“ in student-facing text are intentional
+set -euo pipefail
+
+LC_DIR=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)
+export LC_DIR
+# shellcheck source=lib/common.sh
+source "$LC_DIR/lib/common.sh"
+# shellcheck source=lib/menu.sh
+source "$LC_DIR/lib/menu.sh"
+
+lc_start() {
+	local mission=$1 option=${2:-}
+	local file
+	if [[ ! $mission =~ ^[a-z0-9_-]+$ ]] || ! file=$(lc_mission_file "$mission"); then
+		lc_error "Užduoties „$mission“ nėra."
+		lc_list
+		exit 1
+	fi
+	if [ -n "${LC_MISSION:-}" ]; then
+		lc_error "Jau atlieki užduotį „$LC_MISSION“. Pirmiausia įvesk exit."
+		exit 1
+	fi
+	# shellcheck source=/dev/null
+	source "$file"
+	local sandbox="$LC_SANDBOX_ROOT/$mission"
+	# A changed mission (new MISSION_VERSION) starts again from a fresh sandbox.
+	local version_file="$LC_STATE/$mission/version"
+	if [ -d "$LC_STATE/$mission" ] && [ "$(cat "$version_file" 2>/dev/null)" != "${MISSION_VERSION:-1}" ] && [ "$option" != "--reset" ]; then
+		echo "Užduotis „$mission“ atnaujinta, todėl pradedama iš naujo."
+		option=--reset
+	fi
+	if [ "$option" = "--reset" ]; then
+		local had_progress=""
+		[ -f "$LC_STATE/$mission/progress" ] && had_progress=1
+		rm -rf -- "${sandbox:?}" "${LC_STATE:?}/${mission:?}"
+		# Tell the teacher's sheet that the task starts again (0 steps).
+		[ -n "$had_progress" ] && lc_report_bg "$mission"
+	elif [ -n "$option" ]; then
+		lc_error "Nežinoma parinktis: $option (galima tik --reset)"
+		exit 1
+	fi
+	lc_ensure_name
+	mkdir -p "$LC_STATE/$mission"
+	printf '%s\n' "${MISSION_VERSION:-1}" > "$version_file"
+	if [ ! -d "$sandbox" ]; then
+		mkdir -p "$sandbox"
+		# A failed setup must not leave a half-made sandbox behind.
+		if ! (set -e; mission_setup "$sandbox" "$LC_STATE/$mission"); then
+			rm -rf -- "${sandbox:?}" "${LC_STATE:?}/${mission:?}"
+			lc_error "Nepavyko paruošti užduoties „$mission“. Parodyk šį pranešimą mokytojui."
+			exit 1
+		fi
+	fi
+	LC_MISSION=$mission exec bash --rcfile "$LC_DIR/lib/shell.sh" -i
+}
+
+# learn TOPIC --reset: remove progress and sandboxes of every task of the topic, after confirmation.
+lc_topic_reset() {
+	local t=$1 m answer
+	if [ -n "${LC_MISSION:-}" ]; then
+		lc_error "Jau atlieki užduotį „$LC_MISSION“. Pirmiausia įvesk exit."
+		exit 1
+	fi
+	printf 'Bus ištrinta visa temos %s pažanga ir užduočių aplankai:\n  ' "$t"
+	lc_missions "$t" | tr '\n' ' '
+	printf '\nĮvesk %s, kad patvirtintum: ' "$(lc_cmd taip)"
+	read -r answer || answer=""
+	if [ "$answer" != "taip" ]; then
+		echo "Atšaukta. Niekas neištrinta."
+		return 0
+	fi
+	local -a reset=()
+	while IFS= read -r m; do
+		[ -f "$LC_STATE/$m/progress" ] && reset+=("$m")
+		rm -rf -- "${LC_SANDBOX_ROOT:?}/${m:?}" "${LC_STATE:?}/${m:?}"
+	done < <(lc_missions "$t")
+	# Tell the teacher's sheet that these tasks start again (0 steps).
+	for m in "${reset[@]}"; do lc_report_bg "$m"; done
+	lc_ok "Tema $t pradedama iš naujo: $(lc_cmd learn "$t")"
+}
+
+case "${1:-}" in
+	"")
+		lc_ensure_name
+		# Menu in a real terminal when whiptail is there; otherwise the text list.
+		if [ -t 0 ] && [ -t 1 ] && [ -z "${LC_MISSION:-}" ] && command -v whiptail > /dev/null; then
+			lc_menu
+		else
+			lc_list
+		fi
+		;;
+	list) lc_list ;;
+	name) lc_name ;;
+	setup) lc_setup "${2:-}" ;;
+	send) lc_send_all ;;
+	results) lc_results ;;
+	progress | "?") lc_progress "${2:-}" ;;
+	update)
+		# Always take exactly the published version (also after a rewritten history).
+		git -C "$LC_DIR" fetch -q origin && git -C "$LC_DIR" reset -q --hard origin/main && lc_ok "Atnaujinta."
+		;;
+	help | -h | --help) lc_help ;;
+	-*) lc_error "Nežinoma parinktis: $1"; lc_help; exit 1 ;;
+	*)
+		if [[ $1 =~ ^[0-9]+\.[0-9]+$ ]] && [ -f "$LC_DIR/missions/$1/topic.conf" ]; then
+			case "${2:-}" in
+				"") lc_topic_list "$1" ;;
+				--reset) lc_topic_reset "$1" ;;
+				*) lc_error "Nežinoma parinktis: $2 (galima tik --reset)"; exit 1 ;;
+			esac
+		else
+			lc_start "$1" "${2:-}"
+		fi
+		;;
+esac

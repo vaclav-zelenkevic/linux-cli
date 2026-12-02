@@ -1,0 +1,99 @@
+# shellcheck shell=bash
+# shellcheck disable=SC1111  # Lithuanian quotes in student-facing text are intentional
+# Menu for `learn` without arguments (whiptail, preinstalled on Ubuntu Server).
+# A task runs as a child process (learn NAME); after `exit` the student is back in the menu.
+
+# Menu size: as tall as the items need (at most the terminal), at most 76 columns wide.
+lc_menu_size() {
+	local items=$1 rows cols
+	rows=$(tput lines 2> /dev/null || echo 24)
+	cols=$(tput cols 2> /dev/null || echo 80)
+	LC_MENU_LIST=$items
+	((LC_MENU_LIST > rows - 10)) && LC_MENU_LIST=$((rows - 10))
+	((LC_MENU_LIST < 3)) && LC_MENU_LIST=3
+	LC_MENU_H=$((LC_MENU_LIST + 9))
+	LC_MENU_W=$((cols - 4))
+	((LC_MENU_W > 76)) && LC_MENU_W=76
+}
+
+# whiptail menu: $1 title, $2 text, $3 cancel button, $4 default item, then tag/item pairs.
+# Prints the chosen tag; status 1 on Cancel/Esc.
+lc_whiptail_menu() {
+	local title=$1 text=$2 cancel=$3 default=$4
+	shift 4
+	lc_menu_size $(($# / 2))
+	whiptail --title "$title" --notags --ok-button "Pasirinkti" --cancel-button "$cancel" \
+		${default:+--default-item "$default"} \
+		--menu "$text"$'\n'"Rodyklės -- pasirinkti, Enter -- atidaryti." \
+		"$LC_MENU_H" "$LC_MENU_W" "$LC_MENU_LIST" "$@" 3>&1 1>&2 2>&3
+}
+
+# Run one task in the normal terminal and come back.
+lc_menu_run() {
+	clear
+	"$LC_DIR/learn" "$1" || lc_pause_plain
+}
+
+# Show text output (progress) and wait for Enter.
+lc_menu_show() {
+	clear
+	"$@"
+	lc_pause_plain
+}
+
+lc_pause_plain() {
+	printf '\nSpausk %s, kad grįžtum į meniu...' "$(lc_cmd Enter)"
+	read -rs
+}
+
+# Tasks of one topic; returns when the student goes back.
+lc_menu_topic() {
+	local t=$1 m d n mark choice next
+	local -a items
+	while true; do
+		items=("back" "<- Atgal")
+		next=$(lc_next_mission)
+		while IFS= read -r m; do
+			read -r d n < <(lc_done_total "$m")
+			mark="[ ]"; ((d >= n)) && mark="[+]"
+			items+=("$m" "$mark $(lc_pad "$m" 8) $(lc_pad "$(lc_property "$(lc_mission_file "$m")" MISSION_TITLE)" 24) $(printf '%2s/%s' "$d" "$n")")
+		done < <(lc_missions "$t")
+		choice=$(lc_whiptail_menu "$t $(lc_topic_title "$t")" "Pasirink užduotį ([+] -- atlikta):" "Atgal" "$next" "${items[@]}") || return 0
+		[ "$choice" = back ] && return 0
+		lc_menu_run "$choice"
+	done
+}
+
+# Main menu: continue, topics, progress, exit.
+lc_menu() {
+	local t m d n choice next
+	local -a items
+	lc_font_enlarge
+	export LC_FONT_ENLARGED=1
+	trap lc_font_restore EXIT
+	while true; do
+		items=()
+		if next=$(lc_next_mission); then
+			read -r d n < <(lc_done_total "$next")
+			items+=("next" "Tęsti: $next (žingsnis $((d + 1)) iš $n)")
+		fi
+		while IFS= read -r t; do
+			d=0; n=0
+			while IFS= read -r m; do
+				local md mn
+				read -r md mn < <(lc_done_total "$m")
+				d=$((d + md)); n=$((n + mn))
+			done < <(lc_missions "$t")
+			items+=("topic:$t" "$t $(lc_pad "$(lc_topic_title "$t")" 34) $d/$n")
+		done < <(lc_topics)
+		items+=("progress" "Pažanga" "quit" "Išeiti")
+		choice=$(lc_whiptail_menu "learn" "„Linux“ komandų mokymasis. Pasirink:" "Išeiti" "" "${items[@]}") || break
+		case $choice in
+			next) lc_menu_run "$next" ;;
+			topic:*) lc_menu_topic "${choice#topic:}" ;;
+			progress) lc_menu_show lc_progress ;;
+			quit) break ;;
+		esac
+	done
+	clear
+}

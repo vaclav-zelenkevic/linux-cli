@@ -1,0 +1,4 @@
+# Follow sourced files (lib/*.sh) also when a single changed file is checked.
+external-sources=true
+source-path=SCRIPTDIR
+source-path=SCRIPTDIR/..
