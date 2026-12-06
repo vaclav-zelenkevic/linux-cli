@@ -5,21 +5,25 @@
 LC_STATE="$HOME/.linux-cli"         # progress and settings (hidden)
 LC_SANDBOX_ROOT="$HOME/practice"    # folders the student works in
 
-# Colour scheme (8 colours, readable on the black Linux console of a VM):
-#   white on blue   -- bar: task header and the task tag in the prompt
+# Colour scheme: readable in any terminal theme (VM console, Windows Terminal, PuTTY, pastel themes).
+# No coloured backgrounds: themes change them and white text on them becomes unreadable.
+#   reverse video   -- bar: task header (the terminal swaps its own text and background); not bold:
+#                      bold fonts often lack Ž, Š and the terminal draws them without the bar background
+#   bold            -- the task tag in the prompt
 #   bright yellow   -- the goal of the task
 #   bright cyan     -- commands to type
-#   label on green  -- GERAI (success), on yellow -- UŽUOMINA / ĮVESK (help), on red -- KLAIDA
+#   bold green / magenta / red label in brackets -- [GERAI], [UŽUOMINA] / [ĮVESK] / [PRALEISTA], [KLAIDA]
 # Only ASCII symbols: console fonts often lack other glyphs.
 if [ -t 1 ]; then
-	LC_C_BAR=$'\e[1;37;44m'; LC_C_GOAL=$'\e[1;33m'; LC_C_CMD=$'\e[1;36m'
-	LC_C_OK=$'\e[1;37;42m'; LC_C_HELP=$'\e[30;43m'; LC_C_ERR=$'\e[1;37;41m'; LC_C_RESET=$'\e[0m'
+	LC_C_BAR=$'\e[7m'; LC_C_GOAL=$'\e[1;33m'; LC_C_CMD=$'\e[1;36m'
+	LC_C_OK=$'\e[1;32m'; LC_C_HELP=$'\e[1;35m'; LC_C_ERR=$'\e[1;31m'; LC_C_RESET=$'\e[0m'
+	LC_C_TAG=$'\e[1m'
 else
-	LC_C_BAR=; LC_C_GOAL=; LC_C_CMD=; LC_C_OK=; LC_C_HELP=; LC_C_ERR=; LC_C_RESET=
+	LC_C_BAR=; LC_C_GOAL=; LC_C_CMD=; LC_C_OK=; LC_C_HELP=; LC_C_ERR=; LC_C_RESET=; LC_C_TAG=
 fi
 
-# A short coloured label such as " GERAI ": $1 colour, $2 text.
-lc_label() { printf '%s %s %s' "$1" "$2" "$LC_C_RESET"; }
+# A short coloured label such as [GERAI]: $1 colour, $2 text.
+lc_label() { printf '%s[%s]%s' "$1" "$2" "$LC_C_RESET"; }
 
 lc_ok()    { printf '%s %s\n' "$(lc_label "$LC_C_OK" GERAI)" "$*"; }
 lc_error() { printf '%s %s\n' "$(lc_label "$LC_C_ERR" KLAIDA)" "$*" >&2; }
@@ -235,6 +239,16 @@ lc_done_total() {
 	echo "$(($(lc_current "$1") - 1)) $(lc_property "$(lc_mission_file "$1")" MISSION_TASKS)"
 }
 
+# What the student sees: steps done without skip, total and a mark --
+# [+] all done, [-] finished with skipped steps, [ ] not finished. Prints "ok total mark".
+lc_score() {
+	local ok skipped d n mark="[ ]"
+	read -r ok skipped < <(lc_counts "$1")
+	read -r d n < <(lc_done_total "$1")
+	((d >= n)) && { if ((skipped > 0)); then mark="[-]"; else mark="[+]"; fi; }
+	echo "$ok $n $mark"
+}
+
 # The first mission (in teaching order) that is not finished yet.
 lc_next_mission() {
 	local m d t
@@ -265,7 +279,7 @@ lc_list() {
 	while IFS= read -r t; do
 		done_sum=0; total_sum=0
 		while IFS= read -r m; do
-			read -r d n < <(lc_done_total "$m")
+			read -r d n _ < <(lc_score "$m")
 			done_sum=$((done_sum + d)); total_sum=$((total_sum + n))
 		done < <(lc_missions "$t")
 		printf '  %s %s %s %3s/%s\n' "$(lc_pad "$t" 6)" "$(lc_pad "$(lc_topic_title "$t")" 32)" "$(lc_progress_bar "$done_sum" "$total_sum")" "$done_sum" "$total_sum"
@@ -286,11 +300,11 @@ lc_topic_list() {
 	printf '\n'
 	while IFS= read -r m; do
 		f=$(lc_mission_file "$m")
-		read -r d n < <(lc_done_total "$m")
-		mark="[ ]"; ((d >= n)) && mark="[+]"
+		read -r d n mark < <(lc_score "$m")
 		printf '  %s %s %s %2s/%s%s\n' "$mark" "$(lc_pad "$m" 8)" "$(lc_pad "$(lc_property "$f" MISSION_TITLE)" 24)" "$d" "$n" "$([ "$m" = "$next" ] && echo '   <- toliau')"
 	done < <(lc_missions "$t")
-	[ -n "$next" ] && printf '\nToliau: %s\n' "$(lc_cmd learn "$next")"
+	printf '\n[+] atlikta  [-] atlikta su praleistais žingsniais  [ ] dar ne\n'
+	[ -n "$next" ] && printf 'Toliau: %s\n' "$(lc_cmd learn "$next")"
 	return 0
 }
 

@@ -20,9 +20,9 @@ cd "$LC_SANDBOX" || return
 lc_ps1() {
 	local t; t=$(lc_current "$LC_MISSION")
 	((t > MISSION_TASKS)) && t=$MISSION_TASKS
-	printf ' %s %s/%s ' "$LC_MISSION" "$t" "$MISSION_TASKS"
+	printf '[%s %s/%s]' "$LC_MISSION" "$t" "$MISSION_TASKS"
 }
-PS1="\[$LC_C_BAR\]\$(lc_ps1)\[$LC_C_RESET\] $PS1"
+PS1="\[$LC_C_TAG\]\$(lc_ps1)\[$LC_C_RESET\] $PS1"
 
 # Wait for Enter before the screen is cleared (only when a person is typing).
 lc_pause() {
@@ -43,7 +43,7 @@ lc_show() {
 	lc_bar "ŽINGSNIS $t IŠ $MISSION_TASKS" "$MISSION_TITLE"
 	printf '\n'
 	"t${t}_text"
-	printf '\n%s -- parodyti žingsnį dar kartą, %s -- pažanga, %s -- praleisti\n\n' "$(lc_cmd task)" "$(lc_cmd progress)" "$(lc_cmd skip)"
+	printf '\n%s -- užuomina, %s -- parodyti žingsnį dar kartą, %s -- pažanga, %s -- praleisti\n\n' "$(lc_cmd hint)" "$(lc_cmd task)" "$(lc_cmd progress)" "$(lc_cmd skip)"
 }
 
 lc_finish() {
@@ -90,6 +90,24 @@ skip() {
 	lc_show
 }
 answer() { :; }   # the answer is read by the check after the command
+# hint: the same help as after a wrong attempt -- first the hint, then the command (shares LC_FAILS).
+hint() {
+	local t; t=$(lc_current "$LC_MISSION")
+	((t > MISSION_TASKS)) && return
+	LC_FAILS=$((LC_FAILS + 1))
+	lc_help_step "$t"
+}
+
+# lc_help_step N: after the 1st wrong attempt (or hint) the hint, after more -- the command.
+lc_help_step() {
+	if ((LC_FAILS == 1)); then
+		local hint="t${1}_hint"
+		printf '\n%s %s\n\n' "$(lc_label "$LC_C_HELP" UŽUOMINA)" "$(lc_decode "${!hint}")"
+	else
+		local sol="t${1}_solution"
+		printf '\n%s %s\n\n' "$(lc_label "$LC_C_HELP" ĮVESK)" "$(lc_cmd "$(lc_decode "${!sol}")")"
+	fi
+}
 
 # Check after every command (PROMPT_COMMAND).
 _lc_after_command() {
@@ -101,7 +119,7 @@ _lc_after_command() {
 	t=$(lc_current "$LC_MISSION")
 	((t > MISSION_TASKS)) && return
 	case "$line" in
-		task* | skip* | progress* | clear* | exit* | learn*) return ;;
+		task* | skip* | progress* | hint* | clear* | exit* | learn*) return ;;
 	esac
 	LC_LINE=$line LC_STATUS=$status
 	rc=0; "t${t}_check" || rc=$?
@@ -123,13 +141,7 @@ _lc_after_command() {
 			;;
 		1)
 			LC_FAILS=$((LC_FAILS + 1))
-			if ((LC_FAILS == 1)); then
-				local hint="t${t}_hint"
-				printf '%s %s\n' "$(lc_label "$LC_C_HELP" UŽUOMINA)" "$(lc_decode "${!hint}")"
-			else
-				local sol="t${t}_solution"
-				printf '%s %s\n' "$(lc_label "$LC_C_HELP" ĮVESK)" "$(lc_cmd "$(lc_decode "${!sol}")")"
-			fi
+			lc_help_step "$t"
 			;;
 	esac
 	return 0

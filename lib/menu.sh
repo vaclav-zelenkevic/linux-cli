@@ -22,6 +22,12 @@ lc_whiptail_menu() {
 	local title=$1 text=$2 cancel=$3 default=$4
 	shift 4
 	lc_menu_size $(($# / 2))
+	# Own palette (black on white, the chosen line white on black): the default red and blue
+	# turn unreadable in pastel terminal themes. A palette set by the user wins.
+	NEWT_COLORS=${NEWT_COLORS:-'root=white,black border=black,white window=black,white shadow=black,black
+title=black,white button=white,black actbutton=black,white compactbutton=black,white
+listbox=black,white actlistbox=white,black sellistbox=black,white actsellistbox=white,black
+textbox=black,white acttextbox=black,white helpline=white,black roottext=white,black'} \
 	whiptail --title "$title" --notags --ok-button "Pasirinkti" --cancel-button "$cancel" \
 		${default:+--default-item "$default"} \
 		--menu "$text"$'\n'"Rodyklės -- pasirinkti, Enter -- atidaryti." \
@@ -54,11 +60,10 @@ lc_menu_topic() {
 		items=("back" "<- Atgal")
 		next=$(lc_next_mission)
 		while IFS= read -r m; do
-			read -r d n < <(lc_done_total "$m")
-			mark="[ ]"; ((d >= n)) && mark="[+]"
+			read -r d n mark < <(lc_score "$m")
 			items+=("$m" "$mark $(lc_pad "$m" 8) $(lc_pad "$(lc_property "$(lc_mission_file "$m")" MISSION_TITLE)" 24) $(printf '%2s/%s' "$d" "$n")")
 		done < <(lc_missions "$t")
-		choice=$(lc_whiptail_menu "$t $(lc_topic_title "$t")" "Pasirink užduotį ([+] -- atlikta):" "Atgal" "$next" "${items[@]}") || return 0
+		choice=$(lc_whiptail_menu "$t $(lc_topic_title "$t")" "Pasirink užduotį ([+] atlikta, [-] su praleistais):" "Atgal" "$next" "${items[@]}") || return 0
 		[ "$choice" = back ] && return 0
 		lc_menu_run "$choice"
 	done
@@ -81,7 +86,7 @@ lc_menu() {
 			d=0; n=0
 			while IFS= read -r m; do
 				local md mn
-				read -r md mn < <(lc_done_total "$m")
+				read -r md mn _ < <(lc_score "$m")
 				d=$((d + md)); n=$((n + mn))
 			done < <(lc_missions "$t")
 			items+=("topic:$t" "$t $(lc_pad "$(lc_topic_title "$t")" 34) $d/$n")

@@ -26,7 +26,7 @@ source ~/.profile
 | `learn name` | pakeisti vardą (arba mokytojo duotą kodą) |
 | `learn send` | išsiųsti rezultatus mokytojui dabar |
 
-Užduoties metu: `task` (dar kartą parodo žingsnį), `progress` (pažanga), `skip` (praleisti žingsnį), `answer ATSAKYMAS`, `exit` (baigti; progresas išsaugomas).
+Užduoties metu: `hint` (užuomina, antrą kartą -- komanda), `task` (dar kartą parodo žingsnį), `progress` (pažanga), `skip` (praleisti žingsnį), `answer ATSAKYMAS`, `exit` (baigti; progresas išsaugomas).
 
 VM lange užduoties metu šriftas automatiškai padidinamas, o baigus -- grąžinamas.
 
