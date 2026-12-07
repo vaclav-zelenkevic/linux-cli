@@ -78,7 +78,19 @@ t4_text() {
 }
 t4_check() {
 	local s=$LC_SANDBOX
-	lc_used cp || return; lc_line_has "[" && [ -f "$s/backup/web3.conf" ] && [ ! -e "$s/backup/web4.conf" ] && [ ! -e "$s/backup/web10.conf" ]
+	lc_used cp || return; lc_line_has "[" || return 1
+	[ -f "$s/backup/web1.conf" ] && [ -f "$s/backup/web2.conf" ] && [ -f "$s/backup/web3.conf" ] || return 1
+	# Check what the sources expand to, not whether backup/ is clean: files left there by an
+	# earlier wrong attempt (e.g. cp servers/web* backup/) must not block the right command.
+	local -a words; local w f got=""
+	read -ra words <<< "$LC_LINE"
+	for w in "${words[@]:1}"; do
+		[[ $w == -* ]] && continue
+		while IFS= read -r f; do
+			[[ ${f##*/} == web*.conf ]] && got+="${f##*/} "
+		done < <(compgen -G "$w")
+	done
+	[ "$got" = "web1.conf web2.conf web3.conf " ]
 }
 t4_hint="UmVpa2lhIG5hdWRvdGkgbGF1xb50aW5pdXMgc2tsaWF1c3R1cyBbMS0zXS4="
 t4_solution="Y3Agc2VydmVycy93ZWJbMS0zXS5jb25mIGJhY2t1cC8="
