@@ -273,16 +273,23 @@ lc_property() {
 
 # learn: topics with progress and the next task.
 lc_list() {
-	local t m d n done_sum total_sum next
+	local t m d n done_sum total_sum next title w=20
 	lc_bar "TEMOS" "$USER"
 	printf '\n'
+	# Title column as wide as the longest topic title (at most 36), so the bars line up.
+	while IFS= read -r t; do
+		title=$(lc_topic_title "$t")
+		((${#title} > w)) && w=${#title}
+	done < <(lc_topics)
+	((w > 36)) && w=36
 	while IFS= read -r t; do
 		done_sum=0; total_sum=0
 		while IFS= read -r m; do
 			read -r d n _ < <(lc_score "$m")
 			done_sum=$((done_sum + d)); total_sum=$((total_sum + n))
 		done < <(lc_missions "$t")
-		printf '  %s %s %s %3s/%s\n' "$(lc_pad "$t" 6)" "$(lc_pad "$(lc_topic_title "$t")" 32)" "$(lc_progress_bar "$done_sum" "$total_sum")" "$done_sum" "$total_sum"
+		title=$(lc_topic_title "$t")
+		printf '  %s %s %s %3s/%s\n' "$(lc_pad "$t" 6)" "$(lc_pad "${title:0:w}" "$w")" "$(lc_progress_bar "$done_sum" "$total_sum")" "$done_sum" "$total_sum"
 	done < <(lc_topics)
 	if next=$(lc_next_mission); then
 		printf '\nToliau: %s\n' "$(lc_cmd learn "$next")"
@@ -376,7 +383,13 @@ lc_progress() {
 	lc_bar "TAVO PAŽANGA" "$USER"
 	printf '\n'
 	if [ -z "$only" ]; then
-		local t
+		# Title column as wide as the longest mission title (at most 36), so the bars line up.
+		local t w=10
+		while IFS= read -r m; do
+			title=$(lc_property "$(lc_mission_file "$m")" MISSION_TITLE)
+			((${#title} > w)) && w=${#title}
+		done < <(lc_missions)
+		((w > 36)) && w=36
 		while IFS= read -r t; do
 			printf '%s%s %s%s\n' "$LC_C_GOAL" "$t" "$(lc_topic_title "$t")" "$LC_C_RESET"
 			while IFS= read -r m; do
@@ -384,7 +397,7 @@ lc_progress() {
 				title=$(lc_property "$f" MISSION_TITLE)
 				total=$(lc_property "$f" MISSION_TASKS)
 				read -r ok skipped < <(lc_counts "$m")
-				printf '  %s %s %2s iš %s\n' "$(lc_pad "$title" 22)" "$(lc_progress_bar "$ok" "$total")" "$ok" "$total"
+				printf '  %s %s %2s iš %s\n' "$(lc_pad "${title:0:w}" "$w")" "$(lc_progress_bar "$ok" "$total")" "$ok" "$total"
 			done < <(lc_missions "$t")
 		done < <(lc_topics)
 		printf '\nDaugiau apie užduotį, pvz.: %s\n' "$(lc_cmd learn progress "$(lc_missions | head -1)")"
