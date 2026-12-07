@@ -127,7 +127,7 @@ t5_done="Dabar administratorius gali įvertinti, kiek užtruks siuntimas."
 
 t6_text() {
 	lc_say "Stebėjimo sistema praneša, kad aplanke logs žurnalai sparčiai auga. Vadovas klausia, kuris žurnalas didžiausias."
-	lc_goal "Surūšiuok aplanko logs failus pagal dydį ir įrašyk didžiausio failo vardą: answer VARDAS"
+	lc_goal "Surikiuok aplanko logs failus pagal dydį ir įrašyk didžiausio failo vardą: answer VARDAS"
 }
 t6_check() { lc_check_answer nginx-error.log; }
 t6_hint="UmVpa2lhIG5hdWRvdGkgcGFyaW5rdGlzIC1saCBpciAtUy4="
@@ -136,7 +136,7 @@ t6_done="Vadovas žino, kurį žurnalą tikrinti pirmiausia."
 
 t7_text() {
 	lc_say "Prieš valandą sustojo svetainė. Vadovas klausia, kuris žurnalas aplanke logs keistas paskutinis: jame turėtų būti klaidos įrašas."
-	lc_goal "Surūšiuok aplanko logs failus pagal keitimo laiką ir įrašyk naujausio failo vardą: answer VARDAS"
+	lc_goal "Surikiuok aplanko logs failus pagal keitimo laiką ir įrašyk naujausio failo vardą: answer VARDAS"
 }
 t7_check() { lc_check_answer auth.log; }
 t7_hint="UmVpa2lhIG5hdWRvdGkgcGFyaW5rdGlzIC1sIGlyIC10Lg=="
