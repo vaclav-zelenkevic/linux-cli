@@ -32,7 +32,7 @@ _to_mib() {
 mission_learned() {
 	printf '%s\t%s\n' \
 		"top -b -n 1 > top.txt" "vienas top vaizdas į failą" \
-		"top, tada P / M / q" "rūšiuoti pagal CPU / atmintį, išeiti" \
+		"top, tada P / M / q" "rikiuoti pagal CPU / atmintį, išeiti" \
 		"free -h" "atmintis; žiūrėk stulpelį available" \
 		"uptime" "kiek laiko veikia, apkrova" \
 		"nproc" "branduolių skaičius (palyginti su apkrova)"

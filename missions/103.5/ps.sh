@@ -29,7 +29,7 @@ mission_learned() {
 	printf '%s\t%s\n' \
 		"ps aux | grep report-gen" "rasti procesą ir jo PID" \
 		"ps aux --sort=-%cpu | head -5" "daugiausia CPU naudojantys" \
-		"ps -u $USER" "vieno naudotojo procesai" \
+		"ps -u $USER" "vieno vartotojo procesai" \
 		"ps -ef | grep report-gen" "PPID: kas paleido"
 }
 
@@ -53,7 +53,7 @@ t1_done="PID rastas: pagal jį procesą galima stebėti ir nutraukti."
 t2_text() {
 	_daemon log-index
 	lc_say "Vartotojai skundžiasi, kad serveris lėtas. Reikia rasti procesą, kuris naudoja daugiausia procesoriaus."
-	lc_goal "Parodyk procesus, surūšiuotus pagal CPU (daugiausia -- viršuje), ir įvesk: answer PROCESO_VARDAS."
+	lc_goal "Parodyk procesus, surikiuotus pagal CPU (daugiausia -- viršuje), ir įvesk: answer PROCESO_VARDAS."
 }
 t2_check() {
 	local a
@@ -67,8 +67,8 @@ t2_solution="cHMgYXV4IC0tc29ydD0tJWNwdSB8IGhlYWQgLTUgICh0YWRhOiBhbnN3ZXIgbG9nLWl
 t2_done="Kaltininkas rastas. Šį kartą jį sustabdė kolega."
 
 t3_text() {
-	lc_say "Vadovas klausia, kokias programas serveryje paleidęs tavo naudotojas. Kitų naudotojų ir sistemos procesų jam nereikia."
-	lc_goal "Parodyk tik savo naudotojo ($USER) procesus."
+	lc_say "Vadovas klausia, kokias programas serveryje paleidęs tavo vartotojas. Kitų vartotojų ir sistemos procesų jam nereikia."
+	lc_goal "Parodyk tik savo vartotojo ($USER) procesus."
 }
 t3_check() {
 	lc_used ps || return
