@@ -330,7 +330,15 @@ lc_step_goals() {
 		lc_goal() { printf '%s\n' "$*"; }
 		# shellcheck source=/dev/null
 		source "$(lc_mission_file "$1")"
-		for ((i = 1; i <= MISSION_TASKS; i++)); do "t${i}_text"; done
+		# Only the goals are wanted: step texts must not start or stop processes here.
+		LC_SANDBOX=${LC_SANDBOX:-/nonexistent}
+		# shellcheck disable=SC2329
+		pgrep() { return 0; }
+		# shellcheck disable=SC2329
+		pkill() { :; }
+		# shellcheck disable=SC2329
+		setsid() { :; }
+		for ((i = 1; i <= MISSION_TASKS; i++)); do "t${i}_text"; done 2> /dev/null
 	)
 }
 
