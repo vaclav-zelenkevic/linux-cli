@@ -217,6 +217,30 @@ lc_used() {
 # lc_line_has TEXT: the last command line contains TEXT (e.g. a wildcard or -exec).
 lc_line_has() { [[ $LC_LINE == *"$1"* ]]; }
 
+# lc_same_output REFERENCE: the last command is a read-only text pipeline (every part starts with
+# grep, egrep, fgrep, cat, sort, uniq, wc, head, tail or cut; outside quotes no ; & > < except
+# 2>/dev/null; no $( or ` at all)
+# and prints the same as REFERENCE run in the sandbox. The line runs again in the student's folder,
+# without aliases; repeated slashes are joined, so "conf/" and "conf" give the same paths.
+# Returns 0 same output, 1 other output, 2 not such a pipeline.
+lc_same_output() {
+	local line part w ref got
+	local -a parts
+	# Quoted text (the pattern) may hold | ; < >; $( and ` are refused anywhere, also in quotes.
+	line=$(sed -E "s/'[^']*'//g; s/\"[^\"]*\"//g" <<< "${LC_LINE//2>\/dev\/null/}")
+	# shellcheck disable=SC2016  # a literal $( is looked for
+	[[ $line == *[\;\&\<\>]* || $LC_LINE == *'$('* || $LC_LINE == *\`* ]] && return 2
+	IFS='|' read -ra parts <<< "$line"
+	for part in "${parts[@]}"; do
+		read -r w _ <<< "$part"
+		case $w in grep | egrep | fgrep | cat | sort | uniq | wc | head | tail | cut) ;; *) return 2 ;; esac
+	done
+	# No terminal input and a time limit: "grep ERROR" without a file or "tail -f" must not hang the prompt.
+	ref=$(cd "$LC_SANDBOX" && timeout 5 bash -c "$1" < /dev/null 2> /dev/null | tr -s /)
+	got=$(timeout 5 bash -c "$LC_LINE" < /dev/null 2> /dev/null | tr -s /)
+	[ -n "$ref" ] && [ "$got" = "$ref" ]
+}
+
 # lc_check_answer_folder EXPECTED: "answer NAME" where NAME is the folder or a path ending with it.
 lc_check_answer_folder() {
 	local a
