@@ -16,6 +16,14 @@ lc_menu_size() {
 	((LC_MENU_W > 76)) && LC_MENU_W=76
 }
 
+# lc_menu_row LEFT RIGHT: one menu line as wide as the list, LEFT at the left edge and RIGHT
+# (the score) at the right edge. whiptail centres narrower items; W-6 fills the list and keeps
+# one column free on the left and three on the right (measured with whiptail 0.52.24).
+lc_menu_row() {
+	local w=$((LC_MENU_W - 6))
+	printf '%s %s' "$(lc_pad "$1" $((w - ${#2} - 1)))" "$2"
+}
+
 # whiptail menu: $1 title, $2 text, $3 cancel button, $4 default item, then tag/item pairs.
 # Prints the chosen tag; status 1 on Cancel/Esc.
 lc_whiptail_menu() {
@@ -59,9 +67,10 @@ lc_menu_topic() {
 	while true; do
 		items=("back" "<- Atgal")
 		next=$(lc_next_mission)
+		lc_menu_size $(($(lc_missions "$t" | wc -l) + 1))
 		while IFS= read -r m; do
 			read -r d n mark < <(lc_score "$m")
-			items+=("$m" "$mark $(lc_pad "$m" 8) $(lc_pad "$(lc_property "$(lc_mission_file "$m")" MISSION_TITLE)" 24) $(printf '%2s/%s' "$d" "$n")")
+			items+=("$m" "$(lc_menu_row "$mark $(lc_pad "$m" 8) $(lc_property "$(lc_mission_file "$m")" MISSION_TITLE)" "$(printf '%2s/%s' "$d" "$n")")")
 		done < <(lc_missions "$t")
 		choice=$(lc_whiptail_menu "$t $(lc_topic_title "$t")" "Pasirink užduotį ([+] atlikta, [-] su praleistais):" "Atgal" "$next" "${items[@]}") || return 0
 		[ "$choice" = back ] && return 0
@@ -78,6 +87,7 @@ lc_menu() {
 	trap lc_font_restore EXIT
 	while true; do
 		items=()
+		lc_menu_size $(($(lc_topics | wc -l) + 3))
 		if next=$(lc_next_mission); then
 			read -r d n < <(lc_done_total "$next")
 			items+=("next" "Tęsti: $next (žingsnis $((d + 1)) iš $n)")
@@ -89,7 +99,7 @@ lc_menu() {
 				read -r md mn _ < <(lc_score "$m")
 				d=$((d + md)); n=$((n + mn))
 			done < <(lc_missions "$t")
-			items+=("topic:$t" "$t $(lc_pad "$(lc_topic_title "$t")" 34) $d/$n")
+			items+=("topic:$t" "$(lc_menu_row "$t $(lc_topic_title "$t")" "$d/$n")")
 		done < <(lc_topics)
 		items+=("progress" "Pažanga" "quit" "Išeiti")
 		choice=$(lc_whiptail_menu "learn" "„Linux“ komandų mokymasis. Pasirink:" "Išeiti" "" "${items[@]}") || break
