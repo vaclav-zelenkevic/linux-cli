@@ -9,11 +9,12 @@ lc_menu_size() {
 	rows=$(tput lines 2> /dev/null || echo 24)
 	cols=$(tput cols 2> /dev/null || echo 80)
 	LC_MENU_LIST=$items
-	((LC_MENU_LIST > rows - 10)) && LC_MENU_LIST=$((rows - 10))
-	((LC_MENU_LIST < 3)) && LC_MENU_LIST=3
+	if ((LC_MENU_LIST > rows - 10)); then LC_MENU_LIST=$((rows - 10)); fi
+	if ((LC_MENU_LIST < 3)); then LC_MENU_LIST=3; fi
 	LC_MENU_H=$((LC_MENU_LIST + 9))
 	LC_MENU_W=$((cols - 4))
-	((LC_MENU_W > 76)) && LC_MENU_W=76
+	# if, not &&: a false last test would return 1 and set -e would end learn (terminals up to 80 columns).
+	if ((LC_MENU_W > 76)); then LC_MENU_W=76; fi
 }
 
 # lc_menu_row LEFT RIGHT: one menu line as wide as the list, LEFT at the left edge and RIGHT
